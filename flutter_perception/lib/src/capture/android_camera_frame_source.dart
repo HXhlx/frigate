@@ -12,6 +12,7 @@ class AndroidCameraFrameSource implements FrameSource {
   AndroidCameraFrameSource({required this.cameraDescription});
   final CameraDescription cameraDescription;
   CameraController? _controller;
+  bool _streamActive = false;
 
   @override
   Stream<Frame> frames(
@@ -26,6 +27,7 @@ class AndroidCameraFrameSource implements FrameSource {
     await controller.initialize();
     final input = StreamController<CameraImage>();
     await controller.startImageStream(input.add);
+    _streamActive = true;
     var index = 0;
     final start = DateTime.now();
     try {
@@ -45,7 +47,19 @@ class AndroidCameraFrameSource implements FrameSource {
             timestamp: DateTime.now().difference(start), index: index++);
       }
     } finally {
+      await _stopImageStream(controller);
       await input.close();
+    }
+  }
+
+  /// Idempotent: safe to call from both the frames() finally and close().
+  Future<void> _stopImageStream(CameraController controller) async {
+    if (!_streamActive) return;
+    _streamActive = false;
+    try {
+      await controller.stopImageStream();
+    } catch (_) {
+      // Stream may already be stopped; nothing to do.
     }
   }
 
@@ -86,8 +100,9 @@ class AndroidCameraFrameSource implements FrameSource {
 
   @override
   Future<void> close() async {
-    await _controller?.stopImageStream();
-    await _controller?.dispose();
-    _controller = null;
+    final controller = _controller;
+    if (controller == null) return;
+    await _stopImageStream(controller);
+    await controller.dispose();
   }
 }
