@@ -11,3 +11,5 @@ export 'src/detect/onnx_detector.dart';
 // Later tasks append their public exports here as the modules land.
 export 'src/detect/model_manager.dart';
 export 'src/track/centroid_tracker.dart';
+export 'src/events/review_event.dart';
+export 'src/sink.dart';
