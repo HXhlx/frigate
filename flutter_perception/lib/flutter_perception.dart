@@ -4,4 +4,5 @@ library;
 
 export 'src/frame.dart';
 export 'src/motion/motion_gate.dart';
+export 'src/detect/detection.dart';
 // Later tasks append their public exports here as the modules land.
