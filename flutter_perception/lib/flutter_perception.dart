@@ -13,3 +13,4 @@ export 'src/detect/model_manager.dart';
 export 'src/track/centroid_tracker.dart';
 export 'src/events/review_event.dart';
 export 'src/sink.dart';
+export 'src/events/event_state_machine.dart';
