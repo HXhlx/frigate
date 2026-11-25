@@ -28,18 +28,24 @@ class AndroidCameraFrameSource implements FrameSource {
     await controller.startImageStream(input.add);
     var index = 0;
     final start = DateTime.now();
-    await for (final image in input.stream) {
-      final rgb = yuv420ToRgb(
-        y: image.planes[0].bytes,
-        u: image.planes[1].bytes,
-        v: image.planes[2].bytes,
-        width: image.width,
-        height: image.height,
-        rowStride: image.planes[0].bytesPerRow,
-        pixelStride: image.planes[0].bytesPerPixel ?? 1,
-      );
-      yield Frame(rgb: rgb, width: image.width, height: image.height,
-          timestamp: DateTime.now().difference(start), index: index++);
+    try {
+      await for (final image in input.stream) {
+        final rgb = yuv420ToRgb(
+          y: image.planes[0].bytes,
+          u: image.planes[1].bytes,
+          v: image.planes[2].bytes,
+          width: image.width,
+          height: image.height,
+          rowStride: image.planes[0].bytesPerRow,
+          pixelStride: image.planes[0].bytesPerPixel ?? 1,
+          uvRowStride: image.planes[1].bytesPerRow,
+          uvPixelStride: image.planes[1].bytesPerPixel ?? 1,
+        );
+        yield Frame(rgb: rgb, width: image.width, height: image.height,
+            timestamp: DateTime.now().difference(start), index: index++);
+      }
+    } finally {
+      await input.close();
     }
   }
 
@@ -52,15 +58,19 @@ class AndroidCameraFrameSource implements FrameSource {
     required int height,
     int rowStride = 0,
     int pixelStride = 1,
+    int uvRowStride = 0,
+    int uvPixelStride = 0,
   }) {
     final stride = rowStride == 0 ? width : rowStride;
+    final uvStride = uvRowStride == 0 ? stride ~/ 2 : uvRowStride;
+    final uvPStride = uvPixelStride == 0 ? pixelStride : uvPixelStride;
     final out = Uint8List(width * height * 3);
     var o = 0;
     for (var j = 0; j < height; j++) {
       for (var i = 0; i < width; i++) {
         final yIndex = j * stride + i * pixelStride;
-        final uvIndex = (j ~/ 2) * (stride ~/ 2) + (i ~/ 2) * pixelStride;
-        final yv = y[yIndex];
+        final uvIndex = (j ~/ 2) * uvStride + (i ~/ 2) * uvPStride;
+        final yv = y[yIndex < y.length ? yIndex : y.length - 1];
         final uv = u[uvIndex < u.length ? uvIndex : u.length - 1] - 128;
         final vv = v[uvIndex < v.length ? uvIndex : v.length - 1] - 128;
         final r = yv + 1.402 * vv;
