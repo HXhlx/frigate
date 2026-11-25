@@ -9,6 +9,7 @@ export 'src/detect/detector_runtime.dart';
 export 'src/detect/object_detector.dart';
 export 'src/detect/detector_factory.dart';
 export 'src/detect/onnx_detector.dart';
+export 'src/detect/onnx_runtime.dart';
 // Later tasks append their public exports here as the modules land.
 export 'src/detect/model_manager.dart';
 export 'src/track/centroid_tracker.dart';

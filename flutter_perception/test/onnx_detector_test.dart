@@ -19,7 +19,7 @@ void main() {
       0.1, 0.2, 0.5, 0.6, //
       0.0, 0.0, 0.1, 0.1,
     ];
-    final classes = [0.0, 2.0];
+    final classes = [1.0, 2.0];
     final scores = [0.9, 0.1];
     final count = [2.0];
     final det = OnnxDetector.postProcessSsd([boxes, classes, scores, count],
@@ -32,7 +32,7 @@ void main() {
   test('detect runs runtime with NHWC shape and returns detections', () async {
     final rt = FakeDetectorRuntime(canned: [
       [0.1, 0.2, 0.5, 0.6],
-      [0.0],
+      [1.0],
       [0.95],
       [1.0],
     ]);

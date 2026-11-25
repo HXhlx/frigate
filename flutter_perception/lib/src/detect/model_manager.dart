@@ -14,8 +14,11 @@ class ModelManager {
   final Uri modelUrl;
 
   /// ONNX model zoo SSD MobileNet v1 (COCO). Verified reachable 2026-11-25.
+  /// github.com/raw/ redirects to media.githubusercontent.com and serves the
+  /// real 29 MB file; raw.githubusercontent.com serves its 133-byte git-lfs
+  /// pointer, which is not a loadable model.
   static final Uri defaultModelUrl = Uri.parse(
-    'https://raw.githubusercontent.com/onnx/models/main/validated/vision/'
+    'https://github.com/onnx/models/raw/main/validated/vision/'
     'object_detection_segmentation/ssd-mobilenetv1/model/'
     'ssd_mobilenet_v1_10.onnx',
   );
