@@ -2,8 +2,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_perception/flutter_perception.dart';
-import 'package:flutter_perception/src/archive/thumb_writer.dart';
-import 'package:flutter_perception/src/detect/detection.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
