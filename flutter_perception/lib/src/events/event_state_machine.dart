@@ -18,6 +18,10 @@ class EventStateMachine {
   final Duration endTimeout;
   final DateTime Function() _now;
 
+  /// True while an event is open. Lets the caller stash the start frame
+  /// before [step] opens the event (the SM itself only reports completions).
+  bool get hasActiveEvent => _active;
+
   bool _active = false;
   DateTime? _start;
   DateTime? _lastMotion;

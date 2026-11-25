@@ -41,6 +41,8 @@ class PerceptionService {
   final CentroidTracker _tracker;
   final EventStateMachine _sm;
   bool _closed = false;
+  Frame? _stashFrame;
+  List<Detection>? _stashDetections;
 
   Future<void> run({int? maxFrames}) async {
     var count = 0;
@@ -69,8 +71,24 @@ class PerceptionService {
         tracked = _tracker.update(const []);
       }
     }
+    // The SM ends events on a still frame long after the subject left, so the
+    // thumb must come from the START frame (spec §3/§7: thumb with detection
+    // boxes). Stash it before step() opens the event, use it on completion.
+    if (motion.motion && !_sm.hasActiveEvent) {
+      _stashFrame = frame;
+      _stashDetections = detections;
+    }
     final done = _sm.step(frame: frame, motion: motion, tracked: tracked);
-    if (done != null) await _persist(done, frame, detections);
+    if (done != null) {
+      final stashFrame = _stashFrame;
+      final stashDetections = _stashDetections;
+      _stashFrame = null;
+      _stashDetections = null;
+      // No stash (e.g. event started outside this service): fall back to the
+      // current frame with empty detections.
+      await _persist(done, stashFrame ?? frame,
+          stashFrame == null ? const <Detection>[] : stashDetections!);
+    }
   }
 
   Future<void> _persist(
@@ -118,12 +136,21 @@ class PerceptionService {
     _closed = true;
     final pending = _sm.forceEnd();
     if (pending != null) {
-      final thumb = await thumbWriter.writeJpeg(
-          Frame(rgb: Uint8List(3), width: 1, height: 1,
-              timestamp: Duration.zero, index: 0));
-      final withThumb = _withThumb(pending, thumb);
-      store.save(withThumb);
-      sink.emit(withThumb);
+      final stashFrame = _stashFrame;
+      final stashDetections = _stashDetections;
+      _stashFrame = null;
+      _stashDetections = null;
+      if (stashFrame != null) {
+        // The stashed event-start frame is a real thumbnail, unlike the old
+        // synthetic 1x1 black frame this used to write.
+        await _persist(pending, stashFrame,
+            stashDetections ?? const <Detection>[]);
+      } else {
+        // No start frame captured: keep the event with no thumb rather than
+        // writing a garbage placeholder jpeg.
+        store.save(pending);
+        sink.emit(pending);
+      }
     }
     await source.close();
     await detector.dispose();

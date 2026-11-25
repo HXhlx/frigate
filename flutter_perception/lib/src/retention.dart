@@ -12,10 +12,9 @@ class Retention {
 
   int sweep({DateTime? now}) {
     final cutoff = (now ?? DateTime.now()).subtract(keep);
-    final expired = store
-        .recent(limit: 100000)
-        .where((e) => e.startTime.isBefore(cutoff))
-        .toList();
+    // Cutoff query in SQL: sweeps stay O(expired) no matter how large the
+    // table grows (recent(limit: ...) would silently miss the oldest rows).
+    final expired = store.expiredBefore(cutoff);
     var removed = 0;
     for (final e in expired) {
       final thumb = e.thumbPath;

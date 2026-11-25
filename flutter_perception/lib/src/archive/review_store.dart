@@ -56,6 +56,17 @@ class ReviewStore {
     return rows.map(_fromRow).toList();
   }
 
+  /// Rows strictly older than [cutoff], oldest first. Lets Retention sweep
+  /// with a single cutoff query instead of paging the whole table through
+  /// `recent` and filtering in Dart.
+  List<ReviewEvent> expiredBefore(DateTime cutoff) {
+    final rows = _db.select(
+      'SELECT * FROM review_segment WHERE start_time < ? ORDER BY start_time ASC',
+      [cutoff.millisecondsSinceEpoch / 1000.0],
+    );
+    return rows.map(_fromRow).toList();
+  }
+
   int prune(DateTime before) {
     _db.execute('DELETE FROM review_segment WHERE start_time < ?',
         [before.millisecondsSinceEpoch / 1000.0]);

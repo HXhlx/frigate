@@ -12,6 +12,10 @@ class AndroidCameraFrameSource implements FrameSource {
   AndroidCameraFrameSource({required this.cameraDescription});
   final CameraDescription cameraDescription;
   CameraController? _controller;
+  // Held as a field so close() can end the frame stream: without closing it,
+  // a consumer suspended in `await for` over frames() hangs forever after
+  // close() stopped the camera.
+  StreamController<CameraImage>? _input;
   bool _streamActive = false;
 
   @override
@@ -26,6 +30,7 @@ class AndroidCameraFrameSource implements FrameSource {
     _controller = controller;
     await controller.initialize();
     final input = StreamController<CameraImage>();
+    _input = input;
     await controller.startImageStream(input.add);
     _streamActive = true;
     var index = 0;
@@ -48,7 +53,11 @@ class AndroidCameraFrameSource implements FrameSource {
       }
     } finally {
       await _stopImageStream(controller);
-      await input.close();
+      // close() may already have closed (and nulled) the controller; the
+      // null check keeps this finally idempotent.
+      final pending = _input;
+      _input = null;
+      if (pending != null) await pending.close();
     }
   }
 
@@ -100,6 +109,11 @@ class AndroidCameraFrameSource implements FrameSource {
 
   @override
   Future<void> close() async {
+    // Close the frame stream first: it delivers the done event that unblocks
+    // a consumer suspended in `await for` over frames().
+    final input = _input;
+    _input = null;
+    if (input != null) await input.close();
     final controller = _controller;
     if (controller == null) return;
     await _stopImageStream(controller);

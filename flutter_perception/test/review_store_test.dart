@@ -46,4 +46,21 @@ void main() {
     expect(store.recent(), isEmpty);
     store.close();
   });
+
+  test('expiredBefore returns only rows before the cutoff, oldest first', () {
+    final store = ReviewStore.inMemory();
+    store.save(_e('new', DateTime.utc(2026, 6, 2)));
+    store.save(_e('old_b', DateTime.utc(2026, 1, 2)));
+    store.save(_e('old_a', DateTime.utc(2026, 1, 1)));
+    final rows = store.expiredBefore(DateTime.utc(2026, 6, 1));
+    expect(rows.map((e) => e.id).toList(), ['old_a', 'old_b']);
+    store.close();
+  });
+
+  test('save accepts a null thumb path and roundtrips it', () {
+    final store = ReviewStore.inMemory();
+    store.save(_e('nothumb', DateTime.utc(2026, 1, 1)));
+    expect(store.recent().single.thumbPath, isNull);
+    store.close();
+  });
 }

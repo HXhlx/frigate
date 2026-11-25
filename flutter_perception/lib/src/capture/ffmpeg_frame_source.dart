@@ -12,6 +12,9 @@ class FfmpegFrameSource implements FrameSource {
   final String input;
   final String ffmpeg;
   Process? _process;
+  // Set by close() before killing so the frames() finally can tell an
+  // intentional kill from a genuine ffmpeg failure.
+  bool _closeRequested = false;
 
   List<String> buildArgs(
       {required int width, required int height, required double fps}) {
@@ -41,6 +44,7 @@ class FfmpegFrameSource implements FrameSource {
   @override
   Stream<Frame> frames(
       {int width = 320, int height = 240, double fps = 5}) async* {
+    _closeRequested = false;
     final process = await Process.start(
         ffmpeg, buildArgs(width: width, height: height, fps: fps));
     _process = process;
@@ -68,12 +72,18 @@ class FfmpegFrameSource implements FrameSource {
       }
     } finally {
       await stderrDone;
-      await process.exitCode;
+      final code = await process.exitCode;
+      if (code != 0 && !_closeRequested) {
+        // Spec §4: a source that dies surfaces as SourceException, not a
+        // clean EOF. A close()-initiated kill is intentional, not failure.
+        throw SourceException('ffmpeg exit $code');
+      }
     }
   }
 
   @override
   Future<void> close() async {
+    _closeRequested = true;
     _process?.kill();
     _process = null;
   }
