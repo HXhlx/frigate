@@ -21,3 +21,4 @@ export 'src/archive/thumb_writer.dart';
 export 'src/capture/frame_source.dart';
 export 'src/capture/android_camera_frame_source.dart';
 export 'src/perception_service.dart';
+export 'src/retention.dart';
