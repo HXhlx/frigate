@@ -16,6 +16,19 @@ void main() {
     store.close();
   });
 
+  test('roundtrip preserves UTC timestamps', () {
+    final store = ReviewStore.inMemory();
+    final start = DateTime.utc(2026, 1, 1);
+    final end = DateTime.utc(2026, 1, 1, 0, 0, 10);
+    store.save(ReviewEvent(
+        id: 'rt', camera: 'front', startTime: start, endTime: end,
+        severity: Severity.detection, objects: const ['person']));
+    final row = store.recent().single;
+    expect(row.startTime, start);
+    expect(row.endTime, end);
+    store.close();
+  });
+
   test('prune deletes rows older than cutoff', () {
     final store = ReviewStore.inMemory();
     store.save(_e('old', DateTime.utc(2026, 1, 1)));

@@ -72,11 +72,11 @@ class ReviewStore {
     id: r['id'] as String,
     camera: r['camera'] as String,
     startTime: DateTime.fromMillisecondsSinceEpoch(
-        ((r['start_time'] as num) * 1000).round()),
+        ((r['start_time'] as num) * 1000).round(), isUtc: true),
     endTime: r['end_time'] == null
         ? null
         : DateTime.fromMillisecondsSinceEpoch(
-            ((r['end_time'] as num) * 1000).round()),
+            ((r['end_time'] as num) * 1000).round(), isUtc: true),
     severity: Severity.fromWire(r['severity'] as String),
     objects: (jsonDecode(r['objects'] as String? ?? '[]') as List).cast<String>(),
     description: r['description'] as String?,
