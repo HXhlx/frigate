@@ -1,0 +1,83 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:camera/camera.dart';
+
+import '../frame.dart';
+import 'frame_source.dart';
+
+/// Android camera frame source over the `camera` plugin's image stream.
+/// Kept thin so the plugin is the only Android dependency.
+class AndroidCameraFrameSource implements FrameSource {
+  AndroidCameraFrameSource({required this.cameraDescription});
+  final CameraDescription cameraDescription;
+  CameraController? _controller;
+
+  @override
+  Stream<Frame> frames(
+      {int width = 320, int height = 240, double fps = 5}) async* {
+    final controller = CameraController(
+      cameraDescription,
+      ResolutionPreset.low,
+      enableAudio: false,
+      imageFormatGroup: ImageFormatGroup.yuv420,
+    );
+    _controller = controller;
+    await controller.initialize();
+    final input = StreamController<CameraImage>();
+    await controller.startImageStream(input.add);
+    var index = 0;
+    final start = DateTime.now();
+    await for (final image in input.stream) {
+      final rgb = yuv420ToRgb(
+        y: image.planes[0].bytes,
+        u: image.planes[1].bytes,
+        v: image.planes[2].bytes,
+        width: image.width,
+        height: image.height,
+        rowStride: image.planes[0].bytesPerRow,
+        pixelStride: image.planes[0].bytesPerPixel ?? 1,
+      );
+      yield Frame(rgb: rgb, width: image.width, height: image.height,
+          timestamp: DateTime.now().difference(start), index: index++);
+    }
+  }
+
+  /// BT.601 YUV420 to RGB. Stride-aware: camera planes are padded.
+  static Uint8List yuv420ToRgb({
+    required Uint8List y,
+    required Uint8List u,
+    required Uint8List v,
+    required int width,
+    required int height,
+    int rowStride = 0,
+    int pixelStride = 1,
+  }) {
+    final stride = rowStride == 0 ? width : rowStride;
+    final out = Uint8List(width * height * 3);
+    var o = 0;
+    for (var j = 0; j < height; j++) {
+      for (var i = 0; i < width; i++) {
+        final yIndex = j * stride + i * pixelStride;
+        final uvIndex = (j ~/ 2) * (stride ~/ 2) + (i ~/ 2) * pixelStride;
+        final yv = y[yIndex];
+        final uv = u[uvIndex < u.length ? uvIndex : u.length - 1] - 128;
+        final vv = v[uvIndex < v.length ? uvIndex : v.length - 1] - 128;
+        final r = yv + 1.402 * vv;
+        final g = yv - 0.344136 * uv - 0.714136 * vv;
+        final b = yv + 1.772 * uv;
+        out[o++] = r.clamp(0, 255).toInt();
+        out[o++] = g.clamp(0, 255).toInt();
+        out[o++] = b.clamp(0, 255).toInt();
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<void> close() async {
+    await _controller?.stopImageStream();
+    await _controller?.dispose();
+    _controller = null;
+  }
+}
